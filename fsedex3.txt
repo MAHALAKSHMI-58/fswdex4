@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple Project Management System</title>
+  <style>
+    :root{
+      --bg:#f4f6fb;
+      --card:#ffffff;
+      --accent:#2d89ef;
+      --muted:#667085;
+      --success:#16a34a;
+      --danger:#ef4444;
+      font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    body{ margin:0; background:var(--bg); color:#0f172a; }
+    header{ background:var(--accent); color:#fff; padding:18px 22px; font-weight:700; font-size:20px; }
+    .wrap{ max-width:1100px; margin:22px auto; display:grid; grid-template-columns: 320px 1fr; gap:18px; padding:0 16px; }
+    .card{ background:var(--card); border-radius:12px; padding:14px; box-shadow:0 6px 18px rgba(15,23,42,0.06); }
+    h2{ margin:0 0 12px 0; font-size:18px; }
+    /* sidebar */
+    .sidebar .project-list{ display:flex; flex-direction:column; gap:8px; max-height:60vh; overflow:auto; padding-right:6px; }
+    .project-item{ display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px; border-radius:8px; cursor:pointer; }
+    .project-item.active{ background:#eef6ff; font-weight:600; color:var(--accent); }
+    .small{ font-size:13px; color:var(--muted); }
+    .muted-btn{ background:#f1f5f9; border:none; padding:6px 10px; border-radius:8px; cursor:pointer; }
+    .controls{ display:flex; gap:8px; margin-top:10px; }
+    input[type="text"], textarea, select, input[type="date"]{
+      width:100%; padding:8px 10px; border-radius:8px; border:1px solid #e6eef8; outline:none; box-sizing:border-box;
+    }
+    .btn{ background:var(--accent); color:#fff; border:none; padding:8px 12px; border-radius:8px; cursor:pointer; }
+    .btn.ghost{ background:transparent; color:var(--accent); border:1px solid #dbeafe; }
+    .projects-header{ display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    /* main area */
+    .task-row{ display:flex; gap:10px; align-items:center; padding:10px; border-radius:8px; border:1px solid #eef2ff; margin-bottom:8px; }
+    .task-title{ flex:1; font-weight:600; }
+    .tag{ padding:6px 8px; border-radius:999px; font-size:12px; border:1px solid #e6eef8; background:#fbfeff; }
+    .task-actions button{ margin-left:6px; }
+    .filters{ display:flex; gap:8px; margin-bottom:12px; align-items:center; }
+    .empty{ color:var(--muted); padding:18px; text-align:center; }
+    .inline{ display:flex; gap:8px; align-items:center; }
+    @media (max-width:880px){
+      .wrap{ grid-template-columns: 1fr; }
+      .sidebar{ order:2; }
+    }
+  </style>
+</head>
+<body>
+  <header>Project Management System</header>
+
+  <div class="wrap">
+    <!-- SIDEBAR -->
+    <aside class="card sidebar">
+      <div class="projects-header">
+        <h2>Projects</h2>
+        <button id="newProjectBtn" class="muted-btn" title="New Project">＋</button>
+      </div>
+
+      <div id="projectsList" class="project-list" aria-live="polite"></div>
+
+      <div style="margin-top:12px;">
+        <h3 class="small">Quick Filters</h3>
+        <div class="controls" style="margin-top:8px;">
+          <button id="showAllBtn" class="muted-btn">All</button>
+          <button id="showActiveBtn" class="muted-btn">Active</button>
+          <button id="showCompletedBtn" class="muted-btn">Completed</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="card main">
+      <div id="mainEmpty" class="empty">Select or create a project to see tasks.</div>
+
+      <div id="projectArea" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <h2 id="projectTitle">Project Name</h2>
+            <div class="small" id="projectMeta">0 tasks • Created on —</div>
+          </div>
+          <div class="inline">
+            <button id="editProjectBtn" class="btn ghost">Edit</button>
+            <button id="deleteProjectBtn" class="muted-btn">Delete</button>
+          </div>
+        </div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid #f1f5f9;" />
+
+        <!-- Add task -->
+        <div style="display:grid; grid-template-columns: 1fr 160px 120px; gap:8px; align-items:center;">
+          <input id="taskTitleInput" type="text" placeholder="New task title" />
+          <select id="taskPriority">
+            <option value="Normal">Normal</option>
+            <option value="High">High</option>
+            <option value="Low">Low</option>
+          </select>
+          <button id="addTaskBtn" class="btn">Add Task</button>
+        </div>
+
+        <div style="margin-top:12px;">
+          <div class="filters">
+            <label class="small">Filter:</label>
+            <select id="taskFilter">
+              <option value="all">All</option>
+              <option value="todo">To do</option>
+              <option value="done">Done</option>
+            </select>
+            <label class="small">Sort:</label>
+            <select id="taskSort">
+              <option value="created">Newest</option>
+              <option value="priority">Priority</option>
+              <option value="title">Title A–Z</option>
+            </select>
+          </div>
+
+          <div id="tasksContainer" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- MODALS (simple inline forms) -->
+      <div id="projectFormModal" style="display:none; margin-top:12px;" class="card">
+        <h3 id="projectFormTitle">New Project</h3>
+        <div style="display:grid; gap:8px;">
+          <input id="projName" type="text" placeholder="Project name" />
+          <textarea id="projDesc" rows="3" placeholder="Short description (optional)"></textarea>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button id="cancelProjBtn" class="muted-btn">Cancel</button>
+            <button id="saveProjBtn" class="btn">Save</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="editTaskModal" style="display:none; margin-top:12px;" class="card">
+        <h3>Edit Task</h3>
+        <div style="display:grid; gap:8px;">
+          <input id="editTaskTitle" type="text" placeholder="Task title" />
+          <select id="editTaskPriority">
+            <option value="Normal">Normal</option>
+            <option value="High">High</option>
+            <option value="Low">Low</option>
+          </select>
+          <label class="small">Status</label>
+          <select id="editTaskStatus">
+            <option value="todo">To do</option>
+            <option value="done">Done</option>
+          </select>
+          <div style="display:flex; gap:8px; justify-content:flex-end;">
+            <button id="cancelEditTask" class="muted-btn">Cancel</button>
+            <button id="saveEditTask" class="btn">Save</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script>
+    // Simple Project Management front-end with localStorage persistence
+    // Data model:
+    // projects = [{ id, name, description, createdAt, tasks: [{id, title, priority, status, createdAt}] }]
+
+    const LS_KEY = 'pms_projects_v1';
+
+    // DOM
+    const projectsListEl = document.getElementById('projectsList');
+    const newProjectBtn = document.getElementById('ne
